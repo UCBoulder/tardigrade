@@ -541,7 +541,7 @@
 [Functions]
   [./top_bc]
     type  = ParsedFunction
-    value = 0.2*t
+    expression = 0.2*t
   [../]
 []
 
