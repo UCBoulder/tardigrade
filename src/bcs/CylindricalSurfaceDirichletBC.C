@@ -17,6 +17,8 @@ CylindricalSurfaceDirichletBC::validParams()
     params.addParam< Real >( "angle_min", 0.0, "Minimum angle in radians for active sector" );
     params.addParam< Real >( "angle_max", 6.28318530718, "Maximum angle in radians for active sector" );
     params.addParam< bool >( "invert_displacement", false, "Reverse the sign of the displacement correction" );
+    params.addCoupledVar("displacements", "The displacements");
+    params.addParam< Real >( "beta", 1e-2, "A damping coefficient to aid in stability" );
 
     return params;
 }
@@ -24,6 +26,8 @@ CylindricalSurfaceDirichletBC::validParams()
 CylindricalSurfaceDirichletBC::CylindricalSurfaceDirichletBC( const InputParameters & parameters )
     : // Call the constructor for the base class
         DirichletBCBase( parameters ),
+        _u_dot( _var.uDot( ) ),
+        _du_dot_du( _var.duDotDu( ) ),
         _center( getParam< Point >( "center" ) ),
         _radius( getParam< Real >( "radius" ) ),
         _velocity( getParam< Real >( "velocity" ) ),
@@ -32,7 +36,8 @@ CylindricalSurfaceDirichletBC::CylindricalSurfaceDirichletBC( const InputParamet
         _use_sector( getParam< bool >( "use_sector" ) ),
         _angle_min( getParam< Real >( "angle_min" ) ),
         _angle_max( getParam< Real >( "angle_max" ) ),
-        _invert_displacement( getParam< bool >( "invert_displacement" ) )
+        _invert_displacement( getParam< bool >( "invert_displacement" ) ),
+        _beta( getParam< Real >( "beta" ) )
     {
         // Normalize direction of motion vector
         const Real len_normal = _normal.norm();
@@ -64,22 +69,92 @@ CylindricalSurfaceDirichletBC::CylindricalSurfaceDirichletBC( const InputParamet
             mooseError( "Cannot determine direction from variable name: ", var_name );
         }
 
+        // Set the displacements
+        auto num_disp = coupledComponents( "displacements" );
+        for ( decltype( num_disp ) i = 0; i < num_disp; ++i ){
+            _displacements.push_back( coupled( "displacements", i ) );
+        }
+
 }
 
-Real CylindricalSurfaceDirichletBC::computeQpValue(){
+Real CylindricalSurfaceDirichletBC::computeQpValue( ){
 
-    Real d = computeSignedDistanceToSurface( *_current_node );
+    mooseError( "This approach isn't allowed!" );
 
-    RealVectorValue displacement_vector = -d * _normal;
+}
 
-    if ( _invert_displacement ){
-        displacement_vector *= -1.0;
+Real CylindricalSurfaceDirichletBC::computeQpResidual( ){
+
+    if ( isOverclosed( ) ){
+
+        Real d = computeSignedDistanceToSurface( *_current_node );
+
+        const Point new_center = _center + _normal * ( _velocity * _t );
+        RealVectorValue r_vec = *_current_node - new_center;
+        Real axial_comp = r_vec * _axis;
+        RealVectorValue radial_vec = r_vec - axial_comp * _axis;
+
+        Real s = 1.0;
+        if ( _invert_displacement ){
+            s *= -1.0;
+        }
+
+        return -( _u[ _qp ] + _beta * _u_dot[ _qp ] ) + s * d * radial_vec / ( radial_vec.norm( ) + 1e-9 ) * _disp_dir;
+
     }
 
-    return displacement_vector * _disp_dir;
+    return 0;
+
 }
 
-bool CylindricalSurfaceDirichletBC::shouldApply() const{
+Real CylindricalSurfaceDirichletBC::computeQpJacobian( ){
+
+    return computeQpOffDiagJacobian( _var.number( ) );
+
+}
+
+Real CylindricalSurfaceDirichletBC::computeQpOffDiagJacobian( const unsigned int jvar_num ){
+
+    if ( !isOverclosed( ) ){
+
+        return 1e-9;
+
+    }
+
+    auto val = std::find( _displacements.begin(), _displacements.end(), jvar_num );
+
+    Real J = 0;
+
+    if ( jvar_num == _var.number( ) ){
+
+        J -= 1 + _beta * _du_dot_du[ _qp ];
+
+    }
+
+    if ( val != _displacements.end( ) ){
+
+        const Point new_center = _center + _normal * ( _velocity * _t );
+        RealVectorValue r_vec = *_current_node - new_center;
+        Real axial_comp = r_vec * _axis;
+        RealVectorValue radial_vec = r_vec - axial_comp * _axis;
+
+        Real s = 1.0;
+        if ( _invert_displacement ){
+            s *= -1.0;
+        }
+
+        J += s * ( _radius / ( radial_vec.norm( ) * radial_vec.norm( ) * radial_vec.norm( ) + 1e-9 ) ) * radial_vec( val - _displacements.begin( ) ) * ( radial_vec * _disp_dir )
+           + s * ( 1 - _radius / ( radial_vec.norm( ) + 1e-9 ) ) * ( _disp_dir - _axis * _disp_dir * _axis )( val - _displacements.begin( ) );
+
+    }
+
+    return J;
+
+}
+
+bool CylindricalSurfaceDirichletBC::shouldApply( ) const{ return isOverclosed( ); }
+
+bool CylindricalSurfaceDirichletBC::isOverclosed() const{
 
     if ( !inAngularRange( *_current_node ) ){
         return false;
@@ -91,7 +166,7 @@ bool CylindricalSurfaceDirichletBC::shouldApply() const{
         d *= -1.0;
     }
 
-    return d <= 1e-8;  // Apply only if node is outside or on the moving surface
+    return d <= 0;  // Apply only if node is outside or on the moving surface
 }
 
 bool CylindricalSurfaceDirichletBC::inAngularRange( const Point & pt ) const{
