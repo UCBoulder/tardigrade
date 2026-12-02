@@ -38,7 +38,7 @@ inline void
 dataStore( std::ostream & stream, Tensor3R & d, void * context )
 {
   for ( unsigned int i = 0; i < d.size(); i++ )
-    storeHelper( stream, *( d.data() + i ), context );
+    dataStore( stream, *( d.data() + i ), context );
 }
 
 template <>
@@ -47,7 +47,7 @@ dataLoad( std::istream & stream, Tensor3R & d, void * context )
 {
 
   for ( unsigned int i = 0; i < d.size(); i++ )
-    loadHelper( stream, *( d.data() + i ), context );
+    dataLoad( stream, *( d.data() + i ), context );
 }
 
 template <>
@@ -55,7 +55,7 @@ inline void
 dataStore( std::ostream & stream, Tensor33R & d, void * context )
 {
   for ( unsigned int i = 0; i < d.size(); i++ )
-    storeHelper( stream, *( d.data() + i ), context );
+    dataStore( stream, *( d.data() + i ), context );
 }
 
 template <>
@@ -63,7 +63,7 @@ inline void
 dataLoad( std::istream & stream, Tensor33R & d, void * context )
 {
   for ( unsigned int i = 0; i < d.size(); i++ )
-    loadHelper( stream, *( d.data() + i ), context );
+    dataLoad( stream, *( d.data() + i ), context );
 }
 
 template <>
@@ -71,7 +71,7 @@ inline void
 dataStore( std::ostream & stream, Tensor333R & d, void * context )
 {
   for ( unsigned int i = 0; i < d.size(); i++ )
-    storeHelper( stream, *( d.data() + i ), context );
+    dataStore( stream, *( d.data() + i ), context );
 }
 
 template <>
@@ -79,7 +79,7 @@ inline void
 dataLoad( std::istream & stream, Tensor333R & d, void * context )
 {
   for ( unsigned int i = 0; i < d.size(); i++ )
-    loadHelper( stream, *( d.data() + i ), context );
+    dataLoad( stream, *( d.data() + i ), context );
 }
 
 template <>
@@ -87,7 +87,7 @@ inline void
 dataStore( std::ostream & stream, Tensor3333R & d, void * context )
 {
   for ( unsigned int i = 0; i < d.size(); i++ )
-    storeHelper( stream, *( d.data() + i ), context );
+    dataStore( stream, *( d.data() + i ), context );
 }
 
 template <>
@@ -95,5 +95,5 @@ inline void
 dataLoad( std::istream & stream, Tensor3333R & d, void * context )
 {
   for ( unsigned int i = 0; i < d.size(); i++ )
-    loadHelper( stream, *( d.data() + i ), context );
+    dataLoad( stream, *( d.data() + i ), context );
 }
